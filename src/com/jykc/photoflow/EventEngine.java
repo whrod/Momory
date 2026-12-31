@@ -44,10 +44,10 @@ public final class EventEngine {
     for(Point p:sorted){if(used.contains(p.id))continue;if(p.time>=first-2*HOUR&&p.time<=last+2*HOUR&&(!p.gps()||away(p,h)&&km(c.lat,c.lon,p.lat,p.lon)<180))included.add(p);}
     if(included.size()<4)continue;c.items.clear();c.items.addAll(included);c.center();c.reason="촬영 기간 · 위치";c.kind="travel";result.add(c);for(Point p:c.items)used.add(p.id);
   }
-  Cluster session=null;Point prev=null;for(Point p:sorted){if(used.contains(p.id))continue;
-   boolean split=session==null||prev==null||p.time-prev.time>3.5*HOUR||p.time-session.first()>12*HOUR||(!p.day.equals(prev.day)&&p.time-prev.time>2*HOUR)||(p.gps()&&prev.gps()&&km(p.lat,p.lon,prev.lat,prev.lon)>35);
-   if(split){session=new Cluster();result.add(session);}
-   session.items.add(p);prev=p;
+  Cluster session=null;Point prev=null,lastGps=null;for(Point p:sorted){if(used.contains(p.id))continue;
+   boolean split=session==null||prev==null||p.time-prev.time>3.5*HOUR||p.time-session.first()>12*HOUR||(!p.day.equals(prev.day)&&p.time-prev.time>2*HOUR)||(p.gps()&&lastGps!=null&&(km(p.lat,p.lon,lastGps.lat,lastGps.lon)>35||(p.time-lastGps.time>45*60000L&&km(p.lat,p.lon,lastGps.lat,lastGps.lon)>4.0)));
+   if(split){session=new Cluster();result.add(session);lastGps=null;}
+   session.items.add(p);prev=p;if(p.gps())lastGps=p;
   }
   for(Cluster c:result)if(!c.trip){c.center();c.reason=c.gpsCount()>0?"촬영 시간 · 위치 · 사진":"촬영 시간 · 사진";}
   result.sort(Comparator.comparingLong(Cluster::last).reversed());return result;

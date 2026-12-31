@@ -22,5 +22,5 @@ KEY="${PHOTO_FLOW_KEYSTORE:-$HOME/.photoflow-dev.jks}"
 if [[ ! -f "$KEY" ]]; then
  keytool -genkeypair -keystore "$KEY" -storepass android -keypass android -alias photoflow -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PhotoFlow AI Development" -noprompt
 fi
-"$TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --ks-key-alias photoflow --out "$OUT/PhotoFlowAI-v0.2.0.apk" "$OUT/aligned.apk"
-"$TOOLS/apksigner" verify --verbose "$OUT/PhotoFlowAI-v0.2.0.apk"
+"$TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --ks-key-alias photoflow --out "$OUT/PhotoFlowAI-v0.3.0.apk" "$OUT/aligned.apk"
+"$TOOLS/apksigner" verify --verbose "$OUT/PhotoFlowAI-v0.3.0.apk"

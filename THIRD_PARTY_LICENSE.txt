@@ -51,3 +51,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Geographic data: GeoNames (https://www.geonames.org), under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Data derived from cities15000.zip, compressed and reduced to coordinates, country, name and population.
+
+v0.3.0: additional GeoNames KR.zip data reduced to named Korean administrative localities and selected public landmarks. Same CC BY 4.0 attribution applies; approximation by nearest point, not administrative boundary or actual venue confirmation.
