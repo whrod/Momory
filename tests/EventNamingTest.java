@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 import java.util.*;
 import java.time.*;
 public class EventNamingTest {

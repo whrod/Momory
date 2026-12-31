@@ -1,7 +1,7 @@
 build/
-*.jks
-*.keystore
-*.apk
+gradle-build/
 .gradle/
 local.properties
-gradle-build/
+*.jks
+*.keystore
+*.idsig

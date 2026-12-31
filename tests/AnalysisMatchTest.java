@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 public class AnalysisMatchTest {
  static void ok(boolean v,String msg){if(!v)throw new AssertionError(msg);}
  static boolean match(String name,String path,long size,long time){return AnalysisMatch.sameSource("photo.jpg","DCIM/Camera/",42,1000,true,name,path,size,time,true);}

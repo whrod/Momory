@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 import java.time.LocalDate;
 import java.util.*;
 public final class Rules {

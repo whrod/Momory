@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 import android.content.Context;
 import android.graphics.Bitmap;
 import ai.onnxruntime.*;

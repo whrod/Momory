@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SDK="${SDK_CACHE:-/tmp/photoflow-sdk}"
+SDK="${SDK_CACHE:-/tmp/momory-sdk}"
 mkdir -p "$SDK"; cd "$SDK"
 fetch(){ test -s "$2" || curl -fL --retry 2 "$1" -o "$2"; }
 fetch https://dl.google.com/android/repository/platform-36_r02.zip platform-36.zip

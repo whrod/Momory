@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 import android.app.Activity;
 import android.widget.LinearLayout;
 // Offline APK intentionally contains no ad SDK or fake ad.

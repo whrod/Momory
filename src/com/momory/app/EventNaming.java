@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 import java.time.*;
 import java.util.*;
 
@@ -13,7 +13,8 @@ public final class EventNaming {
   public float topScore(){return scores.isEmpty()?-1:scores.values().iterator().next();}
   public float score(String k){return scores.getOrDefault(k,-1f);}
   public float cue(String k){float s=score(k),top=topScore();if(s<.105f||top<.105f)return 0;float gap=top-s;if(gap<.0001)return 1;return gap<=.014f?.65f:gap<=.028f?.30f:0;}
-  public boolean strong(String k){return top().equals(k)&&topScore()>=.13f;}
+  public float margin(){if(scores.size()<2)return Float.POSITIVE_INFINITY;Iterator<Float> it=scores.values().iterator();return it.next()-it.next();}
+  public boolean strong(String k){return top().equals(k)&&topScore()>=.13f&&margin()>=.008f;}
  }
  public static final class Result {
   public final String name,kind,reason;public final boolean review;
@@ -40,18 +41,18 @@ public final class EventNaming {
   if(supported(ev,"wedding",.12f,2))return new Result(place(loc,"결혼식"),"wedding",reason+" · 예식 장면",false);
   if(supported(ev,"graduation",.12f,2))return new Result(place(loc,"졸업식"),"graduation",reason,false);
   // Strong activity cues can name an outing even if much of the album is food, people or scenery.
-  String best=null, title=null;float bestScore=0;for(String[] e:ACTIVITIES){String k=e[0];float v=votes(ev,k);float threshold=Math.max(1.6f,m*.13f);if(strong(ev,k)>=2&&v>=threshold&&v>bestScore){best=k;title=e[1];bestScore=v;}}
+  String best=null, title=null;float bestScore=0,secondScore=0;for(String[] e:ACTIVITIES){String k=e[0];float v=votes(ev,k);float threshold=Math.max(1.6f,m*.13f);if(strong(ev,k)>=2&&v>=threshold){if(v>bestScore){secondScore=bestScore;best=k;title=e[1];bestScore=v;}else secondScore=Math.max(secondScore,v);}}
   if(supported(ev,"family",.20f,2)&&votes(ev,"family")>=votes(ev,"gathering")*.9f)return new Result(place(loc,"가족 모임"),"family",reason,false);
   if(supported(ev,"gathering",.18f,2)||strong(ev,"gathering")>=1&&people>=3&&food>=1){String name=(best!=null&&(best.equals("dining")||best.equals("drinks")||best.equals("cafe")))?(best.equals("drinks")?"술자리 모임":best.equals("cafe")?"카페 모임":"식사 모임"):"모임";if(c.start().getMonthValue()==12&&c.start().getDayOfMonth()>=20&&c.start().equals(c.end()))name="연말 "+name;return new Result(place(loc,name),"gathering",reason,false);}
   if(supported(ev,"couple",.25f,2)){String name=best!=null&&best.equals("cafe")?"카페 데이트":best!=null&&best.equals("dining")?"식사 데이트":"데이트";return new Result(place(loc,name),"couple",reason,true);}
   if(best!=null&&n>=3){String kind=(Arrays.asList("travel","resort","beach","pool","hotel","airport","mountain","amusement","park","nightview","drive").contains(best))?"outing":best;
    // Ordinary meals are not events without people, time or restaurant evidence.
    if((best.equals("dining")||best.equals("drinks")||best.equals("cafe"))&&people<1.5f&&n<4)return null;
-   return new Result(place(loc,title),kind,reason+" · "+label(best),m<4||bestScore<m*.25f);
+   return new Result(place(loc,title),kind,reason+" · "+label(best),m<4||bestScore<m*.25f||secondScore>=bestScore*.8f);
   }
   if(n>=5&&food>=Math.max(3,m*.45f)&&people>=1.3f)return new Result(place(loc,timeLabel(c.first())+" 식사 모임"),"dining",reason,true);
   if(n>=6&&c.gpsCount()>=2&&!loc.isEmpty()&&votes(ev,"scenery")>=Math.max(2,m*.45f)&&c.last()-c.first()>15*60*1000L)return new Result(loc+" "+timeLabel(c.first())+" 풍경 나들이","outing",reason,true);
   return null;
  }
- public static String other(Evidence e){if(e.topScore()<.12f)return "";String a=e.top();if(a.equals("food"))return "음식";if(a.equals("document")||a.equals("screenshot"))return "문서 · 기록";if(a.equals("pet"))return "반려동물";return "";}
+ public static String other(Evidence e){if(e.topScore()<.12f||e.margin()<.008f)return "";String a=e.top();if(a.equals("food"))return "음식";if(a.equals("document")||a.equals("screenshot"))return "문서 · 기록";if(a.equals("pet"))return "반려동물";return "";}
 }

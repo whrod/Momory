@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 public class MoveBatchTest {
  public static void main(String[] args){
   if(MoveBatch.end(0,647,MoveBatch.MAX)!=647)throw new AssertionError("647 images should be one approval");

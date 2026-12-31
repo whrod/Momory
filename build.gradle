@@ -7,14 +7,14 @@ def demoBanner = "ca-app-pub-3940256099942544/9214589741"
 def appId = providers.gradleProperty('admobAppId').orElse(demoApp).get()
 def bannerId = providers.gradleProperty('admobBannerId').orElse(demoBanner).get()
 android {
-    namespace 'com.jykc.photoflow'
+    namespace 'com.momory.app'
     compileSdk 36
     defaultConfig {
-        applicationId 'com.jykc.photoflow'
+        applicationId 'com.momory.app'
         minSdk 30
         targetSdk 36
-        versionCode 5
-        versionName '0.5.0'
+        versionCode 6
+        versionName '0.6.0'
         manifestPlaceholders = [admobAppId: appId]
         buildConfigField 'String', 'AD_BANNER_ID', '"' + bannerId + '"'
         ndk { abiFilters 'arm64-v8a' }
@@ -29,17 +29,17 @@ android {
         }
     }
     signingConfigs {
-        if (System.getenv('PHOTO_FLOW_KEYSTORE')) {
+        if (System.getenv('MOMORY_KEYSTORE')) {
             development {
-                storeFile file(System.getenv('PHOTO_FLOW_KEYSTORE'))
-                storePassword System.getenv('PHOTO_FLOW_STOREPASS') ?: 'android'
-                keyAlias System.getenv('PHOTO_FLOW_KEYALIAS') ?: 'photoflow'
-                keyPassword System.getenv('PHOTO_FLOW_KEYPASS') ?: 'android'
+                storeFile file(System.getenv('MOMORY_KEYSTORE'))
+                storePassword System.getenv('MOMORY_STOREPASS') ?: 'android'
+                keyAlias System.getenv('MOMORY_KEYALIAS') ?: 'momory'
+                keyPassword System.getenv('MOMORY_KEYPASS') ?: 'android'
             }
         }
     }
     buildTypes {
-        debug { if (System.getenv('PHOTO_FLOW_KEYSTORE')) signingConfig signingConfigs.development }
+        debug { if (System.getenv('MOMORY_KEYSTORE')) signingConfig signingConfigs.development }
         release { minifyEnabled false }
     }
     compileOptions {

@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 
 import android.content.*;
 import android.database.Cursor;

@@ -1,4 +1,4 @@
-package com.jykc.photoflow;
+package com.momory.app;
 import java.util.Objects;
 /** Verify original membership against live metadata without image inference. */
 public final class AnalysisMatch {
