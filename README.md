@@ -1,4 +1,4 @@
-# PhotoFlow AI v0.3.0 — 갤럭시 개인용 사진 정리
+# PhotoFlow AI v0.4.0 — 갤럭시 개인용 사진 정리
 
 Android 11 이상 ARM64 갤럭시 S24용 개발 APK. 기존 v0.1과 동일한 패키지 및 개발 서명.
 
@@ -33,7 +33,7 @@ Linux Java 21 runtime, curl, unzip, zip, keytool 필요.
 ./setup-sdk.sh
 ./build.sh
 ```
-APK: build/PhotoFlowAI-v0.3.0.apk.
+APK: build/PhotoFlowAI-v0.4.0.apk.
 서명 키는 ~/.photoflow-dev.jks 또는 PHOTO_FLOW_KEYSTORE(기존 v0.1과 동일 키 사용). GitHub/소스 ZIP에 키를 포함하지 않습니다.
 모델 및 GeoNames 변환 소스는 tools/prepare_model.py 참고. 변환된 assets를 포함하므로 기본 빌드에는 Python이나 모델 다운로드가 추가로 필요하지 않습니다.
 
@@ -46,3 +46,13 @@ APK: build/PhotoFlowAI-v0.3.0.apk.
 - Existing photo/GPS cache retained; new semantic scores are stored separately and must be computed on first v0.3 scan. Initial v0.3 analysis may be considerably slower; subsequent scans use cached scores. Photo and GPS data stay on device.
 - Preserve app package, development key, MediaStore destination path and move journal.
 - Unit tests cover event names, food priority, date/GPS clustering and avoiding arbitrary group names; ONNX asset smoke tested on desktop. No Galaxy device or emulator UI test performed.
+
+## v0.4.0
+- Completed analysis sessions are archived using a transactional local SQLite database. A new scan only replaces the active session on successful completion; older completed sessions remain in analysis history.
+- App startup reopens the active session. Folder moves/restore refresh the existing result by matching current MediaStore URI, original folder, file name, size and capture date; no image inference or GPS scan is performed when reopening.
+- Moved/externally changed/unavailable files are excluded; restored files become eligible when original identity and location match. Failed/unprocessed photos remain. Album name edits are persisted in their own run.
+- History view (event tab and settings) shows analysis date, count, original recommendations and elapsed time. It is separate from the existing file-movement journal.
+- Analysis results from v0.3 existed only in memory; the first completed scan in v0.4 creates the archive. Existing image/GPS caches from v0.3 are still used.
+- New manual event rules apply starting on the next new analysis; they do not silently overwrite an archived result.
+- Scan elapsed time shown. No ad SDK or internet permission in this private build; a future store release could use a clearly marked anchored banner only during active analysis, with proper test ads, privacy disclosure and approved account/app.
+- Validation: Android compilation/signature, prior grouping tests, SQLite schema/independent persisted runs using desktop SQLite, photo reconciliation tests. No physical device test yet.
