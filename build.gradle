@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+layout.buildDirectory = file("gradle-build")
+def demoApp = "ca-app-pub-3940256099942544~3347511713"
+def demoBanner = "ca-app-pub-3940256099942544/9214589741"
+def appId = providers.gradleProperty('admobAppId').orElse(demoApp).get()
+def bannerId = providers.gradleProperty('admobBannerId').orElse(demoBanner).get()
+android {
+    namespace 'com.jykc.photoflow'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.jykc.photoflow'
+        minSdk 30
+        targetSdk 36
+        versionCode 5
+        versionName '0.5.0'
+        manifestPlaceholders = [admobAppId: appId]
+        buildConfigField 'String', 'AD_BANNER_ID', '"' + bannerId + '"'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    buildFeatures { buildConfig true }
+    sourceSets {
+        main {
+            manifest.srcFile 'ads/AndroidManifest.xml'
+            java.srcDirs = ['src', 'ads']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+    signingConfigs {
+        if (System.getenv('PHOTO_FLOW_KEYSTORE')) {
+            development {
+                storeFile file(System.getenv('PHOTO_FLOW_KEYSTORE'))
+                storePassword System.getenv('PHOTO_FLOW_STOREPASS') ?: 'android'
+                keyAlias System.getenv('PHOTO_FLOW_KEYALIAS') ?: 'photoflow'
+                keyPassword System.getenv('PHOTO_FLOW_KEYPASS') ?: 'android'
+            }
+        }
+    }
+    buildTypes {
+        debug { if (System.getenv('PHOTO_FLOW_KEYSTORE')) signingConfig signingConfigs.development }
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.21.1'
+    implementation 'com.google.android.gms:play-services-ads:24.9.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+}
+tasks.configureEach { task ->
+    if (task.name == 'bundleRelease' || task.name == 'assembleRelease') {
+        task.doFirst {
+            if (appId == demoApp || bannerId == demoBanner) {
+                throw new GradleException("Production AdMob IDs required. Use assembleDebug for test ads.")
+            }
+        }
+    }
+}
