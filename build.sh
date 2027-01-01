@@ -22,5 +22,5 @@ KEY="${MOMORY_KEYSTORE:-$HOME/.momory-dev.jks}"
 if [[ ! -f "$KEY" ]]; then
  keytool -genkeypair -keystore "$KEY" -storepass android -keypass android -alias momory -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Momory Development" -noprompt
 fi
-"$TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --ks-key-alias momory --out "$OUT/Momory-v0.6.0.apk" "$OUT/aligned.apk"
-"$TOOLS/apksigner" verify --verbose "$OUT/Momory-v0.6.0.apk"
+"$TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --ks-key-alias momory --out "$OUT/Momory-v0.6.1.apk" "$OUT/aligned.apk"
+"$TOOLS/apksigner" verify --verbose "$OUT/Momory-v0.6.1.apk"

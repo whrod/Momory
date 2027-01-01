@@ -85,10 +85,11 @@ public class MainActivity extends Activity {
   int grouped=0;for(ArrayList<Photo> ps:groups.values())grouped+=ps.size();if(activeRun!=null)line(galleryFooter,String.format(Locale.KOREA,"추천 %,d장 중 %,d장 남음 · %,d장 이동 또는 변경됨",activeRun.recommended,grouped,Math.max(0,activeRun.recommended-grouped)));
  }
  void settings(){section("저장 위치");LinearLayout a=settingsGroup();setting(a,"기본 앨범 폴더",destinationRoot(),()->new AlertDialog.Builder(this).setTitle("새 앨범 폴더").setSingleChoiceItems(new String[]{"DCIM (기본)","Pictures"},destinationRoot().equals("DCIM/")?0:1,(d,w)->{getPreferences(0).edit().putString("destination",w==0?"DCIM/":"Pictures/").apply();d.dismiss();home();}).setNegativeButton("취소",null).show());gap(content,18);
+  section("분석");LinearLayout modeBox=settingsGroup();setting(modeBox,"AI 분석 모드",deepAnalysis()?"정밀 · 이벤트당 최대 100장":"기본 · 이벤트당 최대 40장",()->chooseAnalysisMode());gap(content,18);
   section("이벤트");LinearLayout b=settingsGroup();setting(b,"분석 히스토리","이전에 완료한 분석 결과 불러오기",()->analysisHistory());setting(b,"지정 이벤트","직접 설정한 날짜·이름 관리",()->eventList());setting(b,"새 이벤트 추가","새 이름과 기간 지정",()->eventDialog(null));gap(content,18);
   section("사진 관리");LinearLayout c=settingsGroup();setting(c,"이동 기록 및 복원","이동한 사진을 원래 폴더로 복원",()->history());setting(c,"사진 접근 권한",gpsAllowed()?"사진 위치 허용됨":"사진 위치 권한 확인",()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));setting(c,"사진 수정 권한",silentMedia()?"반복 승인 생략 가능":mediaManaged()?"미디어 관리 허용 · 사진 위치 권한 필요":"일괄 이동 승인 설정",()->openManage());gap(content,18);
   section("광고");LinearLayout ads=settingsGroup();setting(ads,"작업 중 광고",ProgressAds.description(this),()->ProgressAds.configure(this));gap(content,18);
-  section("앱 정보");LinearLayout d=settingsGroup();setting(d,"Momory","v0.6.0 · 모든 분석은 기기 내부에서 실행",()->alert("Momory","사진은 서버로 보내지 않으며 삭제하지 않습니다. 추천 앨범의 이동에는 직접 선택과 기기 권한에 따라 운영체제 승인이 표시될 수 있습니다."));}
+  section("앱 정보");LinearLayout d=settingsGroup();setting(d,"Momory","v0.6.1 · 모든 분석은 기기 내부에서 실행",()->alert("Momory","사진은 서버로 보내지 않으며 삭제하지 않습니다. 추천 앨범의 이동에는 직접 선택과 기기 권한에 따라 운영체제 승인이 표시될 수 있습니다."));}
  void section(String t){TextView v=label(t,12,MUTED);v.setTypeface(null,Typeface.BOLD);v.setPadding(dp(4),dp(4),0,dp(7));content.addView(v);}
  LinearLayout settingsGroup(){LinearLayout v=col();v.setBackground(shape(0xffffffff,13));content.addView(v);return v;}
  void setting(LinearLayout parent,String title,String subtitle,Runnable action){if(parent.getChildCount()>0){View line=new View(this);line.setBackgroundColor(0xffe8ebe7);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(1));lp.setMargins(dp(14),0,dp(14),0);parent.addView(line,lp);}LinearLayout r=row();r.setPadding(dp(14),dp(11),dp(14),dp(11));LinearLayout text=col();text.addView(heading(title,15));text.addView(label(subtitle,12,MUTED));r.addView(text,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=label("›",25,MUTED);r.addView(arrow);r.setOnClickListener(v->{rememberHome();action.run();});parent.addView(r);}
@@ -108,22 +109,61 @@ public class MainActivity extends Activity {
  ImageView thumb(Photo p,int size){ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);im.setBackground(shape(PANEL,7));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(size),dp(size));lp.setMargins(0,dp(4),dp(5),dp(4));im.setLayoutParams(lp);thumbs.submit(()->{try{Bitmap b=getContentResolver().loadThumbnail(p.uri,new Size(dp(size),dp(size)),null);runOnUiThread(()->im.setImageBitmap(b));}catch(Exception ignored){}});return im;}
  void progress(String msg){busy=true;init("Momory","작업 진행 중");status=label(msg,17,INK);content.addView(status);ProgressBar p=new ProgressBar(this);content.addView(p,new LinearLayout.LayoutParams(dp(46),dp(46)));line(content,"앱을 종료하지 마세요. 사진 원본은 삭제하지 않습니다.");}
  SQLiteDatabase cache(){SQLiteDatabase db=openOrCreateDatabase("analysis-v2.db",MODE_PRIVATE,null);db.execSQL("CREATE TABLE IF NOT EXISTS photo (id TEXT PRIMARY KEY, modified INTEGER, size INTEGER, gpsok INTEGER, lat REAL, lon REAL, tag TEXT)");try{db.execSQL("ALTER TABLE photo ADD COLUMN evidence_v3 TEXT");}catch(Exception ignored){}return db;}
- void gps(Photo p,SQLiteDatabase db){try(Cursor c=db.rawQuery("SELECT gpsok,lat,lon FROM photo WHERE id=? AND modified=? AND size=?",new String[]{p.key,""+p.modified,""+p.size})){if(c.moveToFirst()&&c.getInt(0)==1){if(!c.isNull(1)){p.lat=c.getDouble(1);p.lon=c.getDouble(2);}return;}}catch(Exception ignored){}
-  try(InputStream in=getContentResolver().openInputStream(MediaStore.setRequireOriginal(p.uri))){if(in==null)return;ExifInterface exif=new ExifInterface(in);float[] coords=new float[2];if(exif.getLatLong(coords)&&!(coords[0]==0&&coords[1]==0)){p.lat=coords[0];p.lon=coords[1];}}
-  catch(Exception e){return;}ensureCache(p,db);ContentValues v=new ContentValues();v.put("gpsok",1);if(p.gps()){v.put("lat",p.lat);v.put("lon",p.lon);}else{v.putNull("lat");v.putNull("lon");}db.update("photo",v,"id=?",new String[]{p.key});
+ Map<String,ScanCacheEntry> loadScanCache(SQLiteDatabase db,Map<String,Photo> live){
+  Map<String,ScanCacheEntry> result=new HashMap<>();
+  try(Cursor c=db.rawQuery("SELECT id,modified,size,gpsok,lat,lon,evidence_v3 FROM photo",null)){
+   while(c.moveToNext()){if(cancelScan)break;String id=c.getString(0);Photo p=live.get(id);if(p==null)continue;
+    ScanCacheEntry entry=new ScanCacheEntry(c.getLong(1),c.getLong(2));if(!entry.matches(p.modified,p.size))continue;
+    entry.gpsKnown=c.getInt(3)==1;entry.lat=c.isNull(4)?Double.NaN:c.getDouble(4);entry.lon=c.isNull(5)?Double.NaN:c.getDouble(5);
+    entry.evidence=c.isNull(6)?null:c.getString(6);result.put(id,entry);
+   }
+  }return result;
  }
- void ensureCache(Photo p,SQLiteDatabase db){db.execSQL("DELETE FROM photo WHERE id=? AND (modified<>? OR size<>?)",new Object[]{p.key,p.modified,p.size});db.execSQL("INSERT OR IGNORE INTO photo(id,modified,size,gpsok) VALUES(?,?,?,0)",new Object[]{p.key,p.modified,p.size});}
- EventNaming.Evidence tag(Photo p,SceneAI ai,SQLiteDatabase db){try(Cursor c=db.rawQuery("SELECT evidence_v3 FROM photo WHERE id=? AND modified=? AND size=?",new String[]{p.key,""+p.modified,""+p.size})){if(c.moveToFirst()&&!c.isNull(0))return new EventNaming.Evidence(c.getString(0));}catch(Exception ignored){}if(ai==null)return new EventNaming.Evidence();
-  try{Bitmap b=getContentResolver().loadThumbnail(p.uri,new Size(256,256),null);EventNaming.Evidence e;try{e=ai.classify(b);}finally{b.recycle();}ensureCache(p,db);ContentValues v=new ContentValues();v.put("evidence_v3",e.pack());db.update("photo",v,"id=?",new String[]{p.key});return e;}catch(Exception e){return new EventNaming.Evidence();}
+ void readExifCoords(Photo p,Uri original)throws IOException{
+  float[] coords=new float[2];boolean valid=false;
+  // Seekable file descriptors avoid streaming large JPEG/HEIC originals through Java.
+  try(ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(original,"r")){
+   if(fd==null)throw new IOException("Original file unavailable");
+   valid=new ExifInterface(fd.getFileDescriptor()).getLatLong(coords);
+  }catch(IOException|IllegalArgumentException e){
+   // Compatibility fallback for providers that do not support seekable file descriptors.
+   try(InputStream in=getContentResolver().openInputStream(original)){
+    if(in==null)throw new IOException("Original stream unavailable");valid=new ExifInterface(in).getLatLong(coords);
+   }
+  }
+  if(valid&&!(coords[0]==0&&coords[1]==0)){p.lat=coords[0];p.lon=coords[1];}
  }
- void sampleCluster(EventEngine.Cluster c,int limit,HashMap<Integer,EventNaming.Evidence> sample,Map<String,Photo> byId,SceneAI ai,SQLiteDatabase db,Map<String,String> labels,int[] count){
-  for(int i:SamplePlan.indices(c.items.size(),limit)){if(cancelScan)break;if(sample.containsKey(i))continue;if(sample.size()>=limit)break;Photo p=byId.get(c.items.get(i).id);if(p==null)continue;EventNaming.Evidence e=tag(p,ai,db);sample.put(i,e);String label=EventNaming.label(e.top());if(!label.isEmpty())labels.put(p.key,label);if(++count[0]%30==0){int k=count[0];runOnUiThread(()->status.setText("사진 내용 분석 "+k+"장"));}}
+ void gps(Photo p,SQLiteDatabase db,ScanMetrics stats,Map<String,ScanCacheEntry> cached){
+  ScanCacheEntry entry=cached.get(p.key);
+  if(entry!=null&&entry.gpsKnown){stats.gpsHits++;p.lat=entry.lat;p.lon=entry.lon;return;}
+  stats.gpsReads++;try{readExifCoords(p,MediaStore.setRequireOriginal(p.uri));}catch(Exception ex){return;}
+  entry=ensureCache(p,db,cached);ContentValues v=new ContentValues();v.put("gpsok",1);
+  if(p.gps()){v.put("lat",p.lat);v.put("lon",p.lon);}else{v.putNull("lat");v.putNull("lon");}
+  db.update("photo",v,"id=?",new String[]{p.key});entry.gpsKnown=true;entry.lat=p.lat;entry.lon=p.lon;checkpoint(db,stats);
+ }
+ ScanCacheEntry ensureCache(Photo p,SQLiteDatabase db,Map<String,ScanCacheEntry> cached){
+  ScanCacheEntry entry=cached.get(p.key);if(entry!=null)return entry;
+  db.execSQL("DELETE FROM photo WHERE id=? AND (modified<>? OR size<>?)",new Object[]{p.key,p.modified,p.size});
+  db.execSQL("INSERT OR IGNORE INTO photo(id,modified,size,gpsok) VALUES(?,?,?,0)",new Object[]{p.key,p.modified,p.size});
+  entry=new ScanCacheEntry(p.modified,p.size);cached.put(p.key,entry);return entry;
+ }
+ EventNaming.Evidence tag(Photo p,SceneAI ai,SQLiteDatabase db,ScanMetrics stats,Map<String,ScanCacheEntry> cached){
+  ScanCacheEntry entry=cached.get(p.key);if(entry!=null&&entry.evidence!=null){stats.aiHits++;return new EventNaming.Evidence(entry.evidence);}
+  if(ai==null)return new EventNaming.Evidence();stats.aiRuns++;
+  EventNaming.Evidence e;try{Bitmap b=getContentResolver().loadThumbnail(p.uri,new Size(256,256),null);try{e=ai.classify(b);}finally{b.recycle();}}catch(Exception ex){return new EventNaming.Evidence();}
+  entry=ensureCache(p,db,cached);ContentValues v=new ContentValues();String packed=e.pack();v.put("evidence_v3",packed);db.update("photo",v,"id=?",new String[]{p.key});entry.evidence=packed;checkpoint(db,stats);return e;
+ }
+ void sampleCluster(EventEngine.Cluster c,int limit,HashMap<Integer,EventNaming.Evidence> sample,Map<String,Photo> byId,SceneAI ai,SQLiteDatabase db,Map<String,String> labels,int[] count,ScanMetrics stats,Map<String,ScanCacheEntry> cached){
+  for(int i:SamplePlan.indices(c.items.size(),limit)){if(cancelScan)break;if(sample.containsKey(i))continue;if(sample.size()>=limit)break;Photo p=byId.get(c.items.get(i).id);if(p==null)continue;EventNaming.Evidence e=tag(p,ai,db,stats,cached);sample.put(i,e);String label=EventNaming.label(e.top());if(!label.isEmpty())labels.put(p.key,label);if(++count[0]%10==0){String msg="사진 내용 분석 "+count[0]+"장 · "+stats.aiSummary();runOnUiThread(()->{if(!cancelScan)status.setText(msg);});}}
  }
  
+ static void checkpoint(SQLiteDatabase db,ScanMetrics stats){if(++stats.pending>=128){db.setTransactionSuccessful();db.endTransaction();db.beginTransaction();stats.pending=0;}}
  int remainingPhotos(){int n=0;for(ArrayList<Photo> a:groups.values())n+=a.size();return n;}
  String runDate(long millis){return java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm",Locale.KOREA).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()));}
  String duration(long ms){long seconds=Math.max(0,ms/1000);return seconds>=60?(seconds/60)+"분 "+(seconds%60)+"초":seconds+"초";}
- void confirmScan(){rememberHome();new AlertDialog.Builder(this).setTitle("새 분석을 시작할까요?").setMessage("현재 분석 결과는 히스토리에 남습니다. 새 분석이 완료되기 전까지 기존 결과를 유지합니다.").setNegativeButton("취소",null).setPositiveButton("분석 시작",(d,w)->askScan()).show();}
+ boolean deepAnalysis(){return getPreferences(0).getBoolean("deepAnalysis",false);}
+ void chooseAnalysisMode(){new AlertDialog.Builder(this).setTitle("AI 분석 모드").setSingleChoiceItems(new String[]{"기본 (권장) · 최대 40장","정밀 · 최대 100장"},deepAnalysis()?1:0,(d,w)->{getPreferences(0).edit().putBoolean("deepAnalysis",w==1).apply();d.dismiss();home();}).setNegativeButton("취소",null).show();}
+ void confirmScan(){rememberHome();new AlertDialog.Builder(this).setTitle("새 분석을 시작할까요?").setMessage("현재 분석 결과는 히스토리에 남습니다. 새 분석이 완료되기 전까지 기존 결과를 유지합니다.\n\n분석 모드는 설정에서 변경할 수 있습니다.").setNegativeButton("취소",null).setPositiveButton("분석 시작",(d,w)->askScan()).show();}
  ArrayList<Photo> readGallery(){ArrayList<Photo> found=new ArrayList<>();Uri base=MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);String[] cols={"_id","_display_name","relative_path","datetaken","date_added","volume_name","date_modified","_size"};
   try(Cursor c=getContentResolver().query(base,cols,"is_pending=0 AND is_trashed=0",null,"datetaken DESC, _id DESC")){if(c==null)throw new IllegalStateException("갤러리 목록을 읽을 수 없습니다.");while(c.moveToNext()){String n=c.getString(1),path=c.getString(2),volume=c.getString(5);if(n==null||path==null||volume==null)continue;long time=c.getLong(3);boolean captured=time>0;if(!captured)time=c.getLong(4)*1000L;LocalDate day=time>0?Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate():null;Uri u=ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume),c.getLong(0));found.add(new Photo(u,n,path,day,captured,time,c.getLong(6),c.getLong(7)));}}return found;}
  List<RunHistory.Member> archiveMembers(List<Photo> list,Map<String,String> auto,Map<String,String> why,Map<String,String> labels,Set<String> review){
@@ -141,40 +181,42 @@ public class MainActivity extends Activity {
  void requestHistory(long id){if(busy)return;if(allowed()){openRun(id,false,null);return;}requestedRun=id;if(Build.VERSION.SDK_INT>=34)requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES,"android.permission.READ_MEDIA_VISUAL_USER_SELECTED"},HISTORY_PERM);else if(Build.VERSION.SDK_INT>=33)requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES},HISTORY_PERM);else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE},HISTORY_PERM);}
  void openRun(long id,boolean preserve,String result){if(busy)return;progress("저장된 분석 결과 불러오는 중");worker.submit(()->{try{RunHistory.Run run=runHistory.get(id);if(run==null)throw new IllegalStateException("저장된 분석 결과가 없습니다.");List<RunHistory.Member> members=runHistory.members(id);ArrayList<Photo> live=readGallery();runOnUiThread(()->{busy=false;installRun(run,members,live,preserve);if(result!=null)alert("작업 결과",result);});}catch(Exception ex){runOnUiThread(()->{busy=false;home();alert("불러오기 오류",(result==null?"":result+"\n\n")+"기존 결과는 유지됩니다. "+ex.getMessage());});}});}
  void analysisHistory(){if(busy)return;rememberHome();progress("분석 히스토리 불러오는 중");worker.submit(()->{try{List<RunHistory.Run> runs=runHistory.list();runOnUiThread(()->{busy=false;init("분석 히스토리","완료한 분석을 다시 열 수 있습니다.");content.addView(secondary("← 돌아가기",()->home()));gap(content,10);if(runs.isEmpty())line(content,"저장된 분석이 없습니다. 이번 버전에서 새 분석을 완료하면 자동 기록됩니다.");for(RunHistory.Run r:runs){LinearLayout box=settingsGroup();setting(box,runDate(r.created)+(activeRun!=null&&activeRun.id==r.id?" · 현재":""),String.format(Locale.KOREA,"%,d장 분석 · %,d개 앨범 · %s",r.total,r.groups,duration(r.elapsed)),()->requestHistory(r.id));gap(content,8);}if(!runs.isEmpty())line(content,"이미 이동하거나 변경된 사진은 현재 경로를 대조해 제외합니다. AI 분석은 다시 수행하지 않습니다.");});}catch(Exception e){runOnUiThread(()->{busy=false;home();alert("히스토리 오류",e.getMessage());});}});}
- void scan(){if(busy)return;cancelScan=false;long started=System.currentTimeMillis(),startTick=SystemClock.elapsedRealtime();progress("사진 목록을 읽는 중");ProgressAds.show(this,root);TextView elapsed=label("경과 시간 0초",13,MUTED);content.addView(elapsed);line(content,"이전 분석은 새 분석이 완료될 때까지 유지됩니다.");Handler timer=new Handler(Looper.getMainLooper());Runnable ticker=new Runnable(){public void run(){if(!busy||!elapsed.isAttachedToWindow())return;elapsed.setText("경과 시간 "+duration(SystemClock.elapsedRealtime()-startTick));timer.postDelayed(this,1000);}};timer.postDelayed(ticker,1000);content.addView(secondary("중단",()->{cancelScan=true;status.setText("중단 중…");}));worker.submit(()->{
-  ArrayList<Photo> found=new ArrayList<>();HashMap<String,String> auto=new HashMap<>(),why=new HashMap<>(),labels=new HashMap<>(); HashSet<String> review=new HashSet<>();String note="",error=null;SceneAI ai=null;
+ void scan(){if(busy)return;cancelScan=false;final boolean deep=deepAnalysis();long started=System.currentTimeMillis(),startTick=SystemClock.elapsedRealtime();progress("사진 목록을 읽는 중");ProgressAds.show(this,root);TextView elapsed=label("경과 시간 0초",13,MUTED);content.addView(elapsed);line(content,(deep?"정밀 분석 · 최대 100장/이벤트":"기본 분석 · 최대 40장/이벤트")+" · 이전 결과 유지");Handler timer=new Handler(Looper.getMainLooper());Runnable ticker=new Runnable(){public void run(){if(!busy||!elapsed.isAttachedToWindow())return;elapsed.setText("경과 시간 "+duration(SystemClock.elapsedRealtime()-startTick));timer.postDelayed(this,1000);}};timer.postDelayed(ticker,1000);content.addView(secondary("중단",()->{cancelScan=true;status.setText("중단 중…");}));worker.submit(()->{
+  ArrayList<Photo> found=new ArrayList<>();HashMap<String,String> auto=new HashMap<>(),why=new HashMap<>(),labels=new HashMap<>(); HashSet<String> review=new HashSet<>();String note="",error=null;SceneAI ai=null;ScanMetrics stats=new ScanMetrics();
   try(SQLiteDatabase db=cache()){
    db.beginTransaction();try {
    found.addAll(readGallery());
    final boolean readGps=gpsAllowed();
-   Map<String,Photo> byId=new HashMap<>();ArrayList<EventEngine.Point> pts=new ArrayList<>();ArrayList<Photo> undated=new ArrayList<>();int i=0,gpsCount=0;for(Photo p:found){if(cancelScan)break;byId.put(p.key,p);if(automaticEligible(p)&&p.captured&&Rules.category(p.path,p.name,p.date,p.captured,events)==null){if(readGps)gps(p,db);if(p.gps())gpsCount++;pts.add(new EventEngine.Point(p.key,p.time,p.date,p.lat,p.lon,p.path));}else if(automaticEligible(p)&&!p.captured&&Rules.category(p.path,p.name,p.date,false,events)==null)undated.add(p);if(++i%75==0){int k=i;runOnUiThread(()->status.setText("촬영 기간과 위치 확인 "+k+" / "+found.size()));}}
-   if(!cancelScan){Places places=null;try{places=new Places(this);}catch(Exception ignored){}
+   Map<String,Photo> byId=new HashMap<>();for(Photo p:found)byId.put(p.key,p);runOnUiThread(()->status.setText("이전 분석 캐시 확인 중"));Map<String,ScanCacheEntry> cached=loadScanCache(db,byId);ArrayList<EventEngine.Point> pts=new ArrayList<>();ArrayList<Photo> undated=new ArrayList<>();int i=0,gpsCount=0;for(Photo p:found){if(cancelScan)break;if(automaticEligible(p)&&p.captured&&Rules.category(p.path,p.name,p.date,p.captured,events)==null){if(readGps){gps(p,db,stats,cached);}if(p.gps())gpsCount++;pts.add(new EventEngine.Point(p.key,p.time,p.date,p.lat,p.lon,p.path));}else if(automaticEligible(p)&&!p.captured&&Rules.category(p.path,p.name,p.date,false,events)==null)undated.add(p);if(++i%75==0){String msg="촬영 기간과 위치 확인 "+i+" / "+found.size()+" · GPS 캐시 "+stats.gpsHits+"장 · 원본 확인 "+stats.gpsReads+"장";runOnUiThread(()->{if(!cancelScan)status.setText(msg);});}}
+   stats.gpsMs=SystemClock.elapsedRealtime()-startTick;
+   if(!cancelScan){runOnUiThread(()->status.setText("AI 모델과 이벤트 준비 중"));long aiStart=SystemClock.elapsedRealtime();Places places=null;try{places=new Places(this);}catch(Exception ignored){}
     try{ai=new SceneAI(this);}catch(Throwable e){note="이미지 모델을 불러오지 못해 날짜와 위치만 분석했습니다.";}
     List<EventEngine.Cluster> clusters=EventEngine.cluster(pts);ArrayList<VisualOuting> visual=new ArrayList<>();int cidx=0;int[] count={0};
-    for(EventEngine.Cluster c:clusters){if(cancelScan)break;int n=c.items.size();HashMap<Integer,EventNaming.Evidence> sample=new HashMap<>();sampleCluster(c,Math.min(n,24),sample,byId,ai,db,labels,count);
+    for(EventEngine.Cluster c:clusters){if(cancelScan)break;int n=c.items.size();HashMap<Integer,EventNaming.Evidence> sample=new HashMap<>();sampleCluster(c,ScanPolicy.first(n),sample,byId,ai,db,labels,count,stats,cached);
      String loc=places==null?"":places.find(c.lat,c.lon);EventNaming.Result named=EventNaming.name(c,new ArrayList<>(sample.values()),loc);
      // A second pass on ambiguous/low-confidence clusters; do not promote arbitrary time bursts.
-     if(ai!=null&&(named==null||named.review)&&n>24){sampleCluster(c,Math.min(n,100),sample,byId,ai,db,labels,count);named=EventNaming.name(c,new ArrayList<>(sample.values()),loc);}
+     if(ai!=null&&ScanPolicy.expand(n,deep,named==null||named.review,sample.values())){sampleCluster(c,ScanPolicy.max(n,deep),sample,byId,ai,db,labels,count,stats,cached);named=EventNaming.name(c,new ArrayList<>(sample.values()),loc);}
      if(named!=null){if(!c.trip&&places!=null){String near=places.nearby(c.lat,c.lon,named.name);if(!near.isEmpty()){EventNaming.Result localName=EventNaming.name(c,new ArrayList<>(sample.values()),near);if(localName!=null)named=localName;}}String title=EventEngine.dateLabel(c)+" "+named.name;String unique=title;int suffix=2;while(why.containsKey(unique))unique=title+" ("+(suffix++)+")";why.put(unique,named.reason);if(named.review)review.add(unique);for(EventEngine.Point p:c.items)auto.put(p.id,unique);
       if(!c.trip&&named.kind.equals("outing")&&c.gpsCount()==0&&(named.name.contains("관광")||named.name.contains("휴양")||named.name.contains("호텔")||named.name.contains("해변")))visual.add(new VisualOuting(c,unique,named.name.contains("휴양")||named.name.contains("해변")||named.name.contains("호텔")));
      }else{for(Map.Entry<Integer,EventNaming.Evidence> t:sample.entrySet()){Photo p=byId.get(c.items.get(t.getKey()).id);String category=EventNaming.other(t.getValue());if(!category.isEmpty())auto.put(p.key,category);}}
-     int k=++cidx,total=clusters.size(),images=count[0];if(k%3==0||k==total)runOnUiThread(()->status.setText("이벤트 "+k+" / "+total+" · 사진 "+images+"장 분석"));
+     int k=++cidx,total=clusters.size(),images=count[0];String msg="이벤트 "+k+" / "+total+" · "+images+"장 확인 · "+stats.aiSummary();if(k%3==0||k==total)runOnUiThread(()->{if(!cancelScan)status.setText(msg);});
     }
     mergeVisual(visual,auto,why);
-    int und=0;for(Photo p:undated){if(cancelScan)break;EventNaming.Evidence evidence=tag(p,ai,db);String t=evidence.top(),name=null;
+    int und=0;for(Photo p:undated){if(cancelScan)break;EventNaming.Evidence evidence=tag(p,ai,db,stats,cached);String t=evidence.top(),name=null;
      if(evidence.topScore()>=.14f&&evidence.margin()>=.012f){if(t.equals("studio"))name="웨딩 스튜디오";else if(t.equals("wedding"))name="결혼식 사진";else if(t.equals("birthday"))name="생일 사진";else if(t.equals("gathering")||t.equals("family"))name="모임 사진";}
      if(name!=null){String title=(p.date==null?"":p.date+" ")+name+" (저장일)";auto.put(p.key,title);why.put(title,"이미지 내용 · 촬영일 없음 (저장일 기준)");review.add(title);}
      else{String category=EventNaming.other(evidence);if(!category.isEmpty())auto.put(p.key,category);}
-     if(++und%25==0){int x=und;runOnUiThread(()->status.setText("촬영일 없는 사진 확인 "+x+" / "+undated.size()));}
+     if(++und%10==0){String msg="촬영일 없는 사진 확인 "+und+" / "+undated.size()+" · "+stats.aiSummary();runOnUiThread(()->{if(!cancelScan)status.setText(msg);});}
     }
+    stats.aiMs=SystemClock.elapsedRealtime()-aiStart;
     if(!readGps)note=(note.isEmpty()?"":note+" ")+"사진 위치 권한 없이 분석했습니다.";
     else if(gpsCount==0)note=(note.isEmpty()?"":note+" ")+"사용할 수 있는 GPS 기록이 없습니다.";
    }
    db.setTransactionSuccessful();
-   }finally{db.endTransaction();}
+   }finally{if(db.inTransaction())db.endTransaction();}
   }catch(Throwable e){error=e.toString();}finally{if(ai!=null)try{ai.close();}catch(Exception ignored){}}
   RunHistory.Run saved=null;List<RunHistory.Member> members=Collections.emptyList();
-  if(!cancelScan&&error==null){try{runOnUiThread(()->status.setText("분석 결과 저장 중"));members=archiveMembers(found,auto,why,labels,review);long id=runHistory.save(started,SystemClock.elapsedRealtime()-startTick,found.size(),note,members);saved=runHistory.get(id);if(saved==null)throw new IllegalStateException("분석 결과 저장 확인 실패");}catch(Exception e){error="결과 저장 실패: "+e.getMessage();}}
+  if(!cancelScan&&error==null){note=(note.isEmpty()?"":note+" · ")+(deep?"정밀 분석":"기본 분석")+" · GPS "+duration(stats.gpsMs)+" · AI "+duration(stats.aiMs)+" · "+stats.aiSummary();try{runOnUiThread(()->status.setText("분석 결과 저장 중"));members=archiveMembers(found,auto,why,labels,review);long id=runHistory.save(started,SystemClock.elapsedRealtime()-startTick,found.size(),note,members);saved=runHistory.get(id);if(saved==null)throw new IllegalStateException("분석 결과 저장 확인 실패");}catch(Exception e){error="결과 저장 실패: "+e.getMessage();}}
   String err=error;RunHistory.Run completed=saved;List<RunHistory.Member> archived=members;runOnUiThread(()->{busy=false;timer.removeCallbacks(ticker);if(cancelScan){home();toast("분석을 중단했습니다. 기존 결과는 유지됩니다.");return;}if(err!=null){home();alert("분석 오류",err);return;}installRun(completed,archived,found,false);});
  });}
   static class VisualOuting {EventEngine.Cluster c;String key;boolean resort;VisualOuting(EventEngine.Cluster c,String k,boolean r){this.c=c;key=k;resort=r;}}

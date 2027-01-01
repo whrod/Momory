@@ -1,8 +1,16 @@
-# Momory v0.6.0
+# Momory v0.6.1
 Android 11 이상 ARM64용 온디바이스 AI 사진 정리 앱. 기존 PhotoFlow AI의 후속 프로젝트입니다.
 
 - [소개 및 다운로드](https://whrod.github.io/Momory/)
 - [버전 및 APK](https://github.com/whrod/Momory/releases)
+
+## v0.6.1 속도 핫픽스
+- 기존 패키지 및 개발 서명을 사용하여 v0.6.0 위에 업데이트 설치 가능. 분석 기록과 캐시를 유지합니다.
+- 기본 분석의 이벤트별 AI 샘플은 24장 → 최대 40장. 설정에서 정밀 모드(최대 100장)를 선택 가능. 기존 100장 상한보다 최대 60% 적은 샘플이며 실제 전체 분석 시간 개선은 기기 측정이 필요합니다.
+- 첫 샘플의 추론이 모두 실패하면 무의미한 추가 분석을 하지 않습니다. 전체 사진 목록, GPS 그룹화 및 촬영일 없는 사진의 분석은 유지합니다.
+- GPS 원본 EXIF는 파일 디스크립터로 먼저 읽고 필요 시 스트림으로 대체합니다. 유효한 기존 GPS/AI 캐시를 한 쿼리로 로드하며 변경 시간 또는 크기가 달라지면 재분석합니다.
+- 128회 쓰기 단위 캐시 체크포인트 및 실제 AI 추론·캐시 히트와 단계별 경과 시간 표시. 기존 완료 분석 기록은 그대로 유지합니다.
+- 실제 Galaxy 기기에서 최초/반복 분석 시간과 추천 앨범 비교 필요. 기본 APK 광고 없음.
 
 ## v0.6.0 변경 사항
 - 앱 명칭 Momory, 패키지 `com.momory.app`, versionCode 6. 새 앱으로 설치되며 이전 앱의 분석·이동 기록은 자동 이전되지 않습니다. 예전 Pictures/PhotoFlow/ 앨범 경로 인식은 사진을 안전하게 보존하기 위해 유지합니다. 과거 Git 태그 및 이력은 그대로 유지합니다.
@@ -26,7 +34,7 @@ Linux Java 21 런타임, curl, unzip, zip, keytool 필요.
 ./setup-sdk.sh
 ./build.sh
 ```
-APK: build/Momory-v0.6.0.apk (광고 미포함). 개발 서명 키는 기본 ~/.momory-dev.jks 또는 MOMORY_KEYSTORE 환경 변수로 지정합니다. 키·로컬 설정·빌드 출력은 소스 저장소에 올리지 않습니다. 정식 출시 전 Play 업로드 키를 별도로 관리하세요.
+APK: build/Momory-v0.6.1.apk (광고 미포함). 개발 서명 키는 기본 ~/.momory-dev.jks 또는 MOMORY_KEYSTORE 환경 변수로 지정합니다. 키·로컬 설정·빌드 출력은 소스 저장소에 올리지 않습니다. 정식 출시 전 Play 업로드 키를 별도로 관리하세요.
 
 Gradle 광고 APK: Android Studio 또는 JDK 17+, Gradle 8.13, SDK 36.
 ```bash
@@ -35,4 +43,4 @@ gradle bundleRelease -PadmobAppId=ca-app-pub-...~... -PadmobBannerId=ca-app-pub-
 ```
 출시용 실제 광고 IDs 및 서명은 별도 준비. 테스트 광고만 사용하며 실제 광고를 직접 클릭하지 않습니다. Google SDK가 처리하는 정보에 관한 공개 개인정보처리방침과 Play 데이터 보안 신고 필요.
 
-테스트: RulesTest, EventEngineTest, EventNamingTest, AnalysisMatchTest, MoveBatchTest, SamplePlanTest. 실제 Galaxy S24 UI/사진 수천 장 이동 및 광고 노출은 별도 단말 검증 필요.
+테스트: RulesTest, EventEngineTest, EventNamingTest, AnalysisMatchTest, MoveBatchTest, SamplePlanTest, ScanPolicyTest. 실제 Galaxy S24 UI/사진 수천 장 이동 및 광고 노출은 별도 단말 검증 필요.
